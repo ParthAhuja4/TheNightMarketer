@@ -1,15 +1,16 @@
 import React, { lazy, Suspense } from "react";
-import { Route, Routes, useLocation } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 import ThemeToggle from "./components/ThemeToggle";
 import SearchBar from "./components/SearchBar";
 import ErrorBoundary from "./ErrorBoundary";
+import { useQuery } from "@tanstack/react-query";
+import { useParams, useNavigate } from "react-router-dom";
+import { fetchUserById } from "./api/users";
 
 const UsersPage = lazy(() => import("./routes/UsersPage"));
+const UserModal = lazy(() => import("./components/UserModal"));
 
 export default function App() {
-  const location = useLocation();
-  const state = location.state;
-
   return (
     <div className="min-h-screen bg-neutral-50 dark:bg-black text-neutral-900 dark:text-neutral-50">
       <header className="sticky top-0 backdrop-blur bg-white/70 dark:bg-neutral-950/70 border-b dark:border-neutral-800 z-40">
@@ -24,16 +25,14 @@ export default function App() {
       <main className="max-w-6xl mx-auto p-4">
         <ErrorBoundary>
           <Suspense fallback={<div className="p-6">Loading...</div>}>
-            <Routes location={state?.background || location}>
+            <Routes>
+              {/* /users shows list, /users/:id shows list + modal */}
+              <Route path="/users" element={<UsersPage />}>
+                <Route path=":id" element={<UserModalWrapper />} />
+              </Route>
+              {/* root redirects to /users */}
               <Route path="/" element={<UsersPage />} />
-              <Route path="/users" element={<UsersPage />} />
-              <Route path="/user/:id" element={<UsersPage />} />
             </Routes>
-            {state?.background && (
-              <Routes>
-                <Route path="/user/:id" element={<UsersPage />} />
-              </Routes>
-            )}
           </Suspense>
         </ErrorBoundary>
       </main>
@@ -42,4 +41,20 @@ export default function App() {
       </footer>
     </div>
   );
+}
+
+function UserModalWrapper() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["user", id],
+    queryFn: () => fetchUserById(id).then((r) => r.data),
+    enabled: Boolean(id),
+  });
+
+  if (isLoading) return <div>Opening…</div>;
+  if (!data) return null;
+
+  return <UserModal user={data} onClose={() => navigate(-1)} />;
 }
